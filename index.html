@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pomodoro Timer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- ========== 固定汉堡按钮（左上角） ========== -->
+    <button id="menuBtn" class="icon-btn hamburger fixed-hamburger" aria-label="menu">☰</button>
+
+    <!-- ========== 侧边栏遮罩 ========== -->
+    <div id="sidebarOverlay" class="overlay hidden"></div>
+
+    <!-- ========== 汉堡菜单侧边栏 ========== -->
+    <aside id="sidebar" class="sidebar">
+        <div class="sidebar-header">
+            <button id="closeSidebar" class="icon-btn" data-i18n="close">关闭</button>
+        </div>
+        <nav class="sidebar-nav">
+            <button class="nav-item" data-page="timer" data-i18n="nav_home">主界面</button>
+            <button class="nav-item" data-page="stats" data-i18n="nav_stats">时长统计</button>
+            <button class="nav-item" data-page="tasks" data-i18n="nav_tasks">任务记录</button>
+            <button class="nav-item" data-page="daily" data-i18n="nav_daily">每日总结</button>
+            <button class="nav-item" data-page="language" data-i18n="nav_language">Language</button>
+            <button class="nav-item" data-page="settings" data-i18n="nav_settings">设置</button>
+        </nav>
+    </aside>
+
+    <!-- ========== 主界面 ========== -->
+    <main class="main-container">
+        <!-- 顶部占位（因为汉堡按钮 fixed，占位区） -->
+        <div class="top-spacer"></div>
+
+        <!-- 计时页面 -->
+        <section id="page-timer" class="page active">
+            <!-- 状态切换标签 -->
+            <div class="mode-tabs">
+                <button class="mode-tab active" data-mode="focus" data-i18n="mode_focus">专注</button>
+                <button class="mode-tab" data-mode="shortBreak" data-i18n="mode_shortBreak">短休息</button>
+                <button class="mode-tab" data-mode="longBreak" data-i18n="mode_longBreak">长休息</button>
+            </div>
+
+            <!-- 计时器显示区域 -->
+            <div class="timer-display">
+                <!-- 环形进度条（可选显示） -->
+                <svg id="ringProgress" class="ring-progress hidden" viewBox="0 0 200 200">
+                    <circle class="ring-bg" cx="100" cy="100" r="90" fill="none" stroke-width="10"/>
+                    <circle id="ringFill" class="ring-fill" cx="100" cy="100" r="90" fill="none" stroke-width="10"
+                        stroke-dasharray="565.48" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(-90 100 100)"/>
+                </svg>
+                <div id="timeText" class="time-text">25:00</div>
+                <div id="overtimeLabel" class="overtime-label hidden" data-i18n="overtime">超时</div>
+            </div>
+
+            <!-- 控制按钮 -->
+            <div class="controls">
+                <button id="startStopBtn" class="ctrl-btn ctrl-btn-primary" data-i18n="btn_start">开始</button>
+                <button id="resetBtn" class="ctrl-btn" data-i18n="btn_reset">重置</button>
+                <button id="skipBtn" class="ctrl-btn" data-i18n="btn_skip">跳过</button>
+            </div>
+
+            <!-- 已完成按钮（计时结束后出现） -->
+            <div id="completedSection" class="completed-section hidden">
+                <button id="completedBtn" class="ctrl-btn ctrl-btn-success" data-i18n="btn_completed">已完成</button>
+            </div>
+        </section>
+
+        <!-- ========== 时长统计页面 ========== -->
+        <section id="page-stats" class="page">
+            <h2 class="page-title" data-i18n="stats_title">时长统计</h2>
+            <div class="stats-grid">
+                <div class="stats-left">
+                    <div class="stat-card">
+                        <div class="stat-label" data-i18n="stats_todaySessions">今日专注次数</div>
+                        <div id="todaySessionCount" class="stat-value">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label" data-i18n="stats_todayMinutes">今日专注时长（分钟）</div>
+                        <div id="todayMinutes" class="stat-value">0</div>
+                    </div>
+                </div>
+                <div class="stats-right stat-card">
+                    <div class="calendar-header">
+                        <button id="prevMonth" class="icon-btn">‹</button>
+                        <span id="calendarMonth" class="calendar-month"></span>
+                        <button id="nextMonth" class="icon-btn">›</button>
+                    </div>
+                    <div class="calendar-weekdays">
+                        <span data-i18n="weekday_sun">日</span>
+                        <span data-i18n="weekday_mon">一</span>
+                        <span data-i18n="weekday_tue">二</span>
+                        <span data-i18n="weekday_wed">三</span>
+                        <span data-i18n="weekday_thu">四</span>
+                        <span data-i18n="weekday_fri">五</span>
+                        <span data-i18n="weekday_sat">六</span>
+                    </div>
+                    <div id="calendarGrid" class="calendar-grid"></div>
+                </div>
+            </div>
+
+            <!-- 日期详情弹窗 -->
+            <div id="dateDetailModal" class="modal hidden">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3 id="dateDetailTitle" class="modal-title"></h3>
+                        <button class="icon-btn modal-close" data-close-modal="dateDetailModal">✕</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="detail-section">
+                            <div class="detail-label" data-i18n="detail_standardTime">标准时长</div>
+                            <div id="detailStandardTime" class="detail-value">0 分钟</div>
+                        </div>
+                        <div class="detail-section">
+                            <div class="detail-label" data-i18n="detail_overtime">超时时长</div>
+                            <div id="detailOvertime" class="detail-value">0 分钟</div>
+                        </div>
+                        <div class="detail-section">
+                            <div class="detail-label" data-i18n="detail_tasks">当日任务</div>
+                            <ul id="detailTasks" class="detail-list"></ul>
+                        </div>
+                        <div class="detail-section">
+                            <div class="detail-label" data-i18n="detail_diary">当日日记</div>
+                            <div id="detailDiary" class="detail-diary"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========== 任务记录页面 ========== -->
+        <section id="page-tasks" class="page">
+            <h2 class="page-title" data-i18n="tasks_title">任务记录</h2>
+            <div class="tasks-container">
+                <div class="task-add-row">
+                    <input id="newTaskInput" type="text" class="task-input" data-i18n-placeholder="tasks_placeholder" placeholder="输入新任务...">
+                    <button id="addTaskBtn" class="ctrl-btn ctrl-btn-primary" data-i18n="btn_add">添加</button>
+                </div>
+                <ul id="taskList" class="task-list"></ul>
+            </div>
+        </section>
+
+        <!-- ========== 每日总结页面 ========== -->
+        <section id="page-daily" class="page">
+            <h2 class="page-title" data-i18n="daily_title">每日总结</h2>
+            <div class="daily-container">
+                <div class="daily-stats">
+                    <div class="stat-card">
+                        <div class="stat-label" data-i18n="daily_standardTime">今日标准时长</div>
+                        <div id="dailyStandardTime" class="stat-value">0 分钟</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label" data-i18n="daily_overtime">今日超时时长</div>
+                        <div id="dailyOvertime" class="stat-value">0 分钟</div>
+                    </div>
+                </div>
+                <div class="daily-section">
+                    <h3 class="section-label" data-i18n="daily_todayTasks">今日任务</h3>
+                    <ul id="dailyTaskList" class="task-list simple"></ul>
+                </div>
+                <div class="daily-section">
+                    <h3 class="section-label" data-i18n="daily_diary">日记 <span id="diaryCounter">0/500</span></h3>
+                    <textarea id="diaryInput" class="diary-input" maxlength="500" rows="8" data-i18n-placeholder="daily_diaryPlaceholder" placeholder="写下今天的感受..."></textarea>
+                    <button id="saveDiaryBtn" class="ctrl-btn ctrl-btn-primary" data-i18n="btn_save">保存</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========== 语言切换页面 ========== -->
+        <section id="page-language" class="page">
+            <h2 class="page-title" data-i18n="lang_title">选择语言</h2>
+            <div class="lang-list">
+                <button class="lang-option" data-lang="zh">中文</button>
+                <button class="lang-option" data-lang="en">English</button>
+                <button class="lang-option" data-lang="fr">Français</button>
+                <button class="lang-option" data-lang="es">Español</button>
+                <button class="lang-option" data-lang="ja">日本語</button>
+                <button class="lang-option" data-lang="ko">한국어</button>
+            </div>
+        </section>
+
+        <!-- ========== 设置页面 ========== -->
+        <section id="page-settings" class="page">
+            <h2 class="page-title" data-i18n="settings_title">设置</h2>
+            <div class="settings-container">
+                <!-- 时长设置 -->
+                <div class="setting-section stat-card">
+                    <h3 class="section-label" data-i18n="set_duration">时长设置（分钟）</h3>
+                    <div class="setting-row">
+                        <label class="setting-label" data-i18n="set_focus">专注时长</label>
+                        <div class="slider-wrap">
+                            <span id="focusValLabel" class="slider-val">25</span>
+                            <input type="range" id="focusDuration" class="slider" min="1" max="90" value="25">
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <label class="setting-label" data-i18n="set_shortBreak">短休息时长</label>
+                        <div class="slider-wrap">
+                            <span id="shortBreakValLabel" class="slider-val">5</span>
+                            <input type="range" id="shortBreakDuration" class="slider" min="1" max="30" value="5">
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <label class="setting-label" data-i18n="set_longBreak">长休息时长</label>
+                        <div class="slider-wrap">
+                            <span id="longBreakValLabel" class="slider-val">15</span>
+                            <input type="range" id="longBreakDuration" class="slider" min="1" max="60" value="15">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 显示方式 -->
+                <div class="setting-section stat-card">
+                    <h3 class="section-label" data-i18n="set_display">显示方式</h3>
+                    <div class="option-row">
+                        <button class="option-btn active" data-display="digital" data-i18n="set_digital">数字倒计时</button>
+                        <button class="option-btn" data-display="ring" data-i18n="set_ring">环形进度条+数字</button>
+                    </div>
+                </div>
+
+                <!-- 主题模式 -->
+                <div class="setting-section stat-card">
+                    <h3 class="section-label" data-i18n="set_theme">主题模式</h3>
+                    <div class="option-row theme-row">
+                        <button class="theme-option active" data-theme="light">
+                            <span class="theme-label" data-i18n="theme_light">浅色模式</span>
+                        </button>
+                        <button class="theme-option" data-theme="dark">
+                            <span class="theme-label" data-i18n="theme_dark">深色模式</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 提醒方式 -->
+                <div class="setting-section stat-card">
+                    <h3 class="section-label" data-i18n="set_remind">提醒方式</h3>
+                    <div class="option-row multi">
+                        <button class="option-btn" data-remind="sound" data-i18n="set_sound">短铃声</button>
+                        <button class="option-btn" data-remind="popup" data-i18n="set_popup">弹窗提示</button>
+                    </div>
+                    <div class="setting-row">
+                        <label class="setting-label" data-i18n="set_volume">铃声音量</label>
+                        <div class="slider-wrap">
+                            <span id="volumeValLabel" class="slider-val">50%</span>
+                            <input type="range" id="volumeSlider" class="slider" min="0" max="100" value="50">
+                        </div>
+                    </div>
+                </div>
+
+                <button id="saveSettingsBtn" class="ctrl-btn ctrl-btn-primary save-settings" data-i18n="btn_saveSettings">保存设置</button>
+            </div>
+        </section>
+    </main>
+
+    <!-- ========== 任务记录弹窗（专注时段结束后弹出） ========== -->
+    <div id="taskRecordModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" data-i18n="record_title">记录本时段任务</h3>
+            </div>
+            <div class="modal-body">
+                <div class="task-add-row">
+                    <input id="recordTaskInput" type="text" class="task-input" data-i18n-placeholder="record_placeholder" placeholder="输入任务名称...">
+                    <button id="addRecordTaskBtn" class="ctrl-btn ctrl-btn-primary small" data-i18n="btn_add">添加</button>
+                </div>
+                <ul id="recordTaskList" class="task-list simple"></ul>
+            </div>
+            <div class="modal-footer">
+                <button id="confirmRecordBtn" class="ctrl-btn ctrl-btn-primary" data-i18n="btn_confirm">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+
+<!-- 右下角固定版权信息 -->
+<div style="
+    position: fixed;
+    bottom: 12px;
+    right: 16px;
+    font-size: 12px;
+    color: #cccccc;
+    font-family: sans-serif;
+    text-align: right;
+    user-select: none;
+    pointer-events: none;
+    z-index: 9999;
+">
+    <div>© 2026 Victoria Lawrence</div>
+    <div>https://github.com/loveblueforever</div>
+</div>
+</body>
+</html>
